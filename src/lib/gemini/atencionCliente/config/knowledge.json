@@ -1,5 +1,5 @@
 {
-  "horarios": "Lunes a sabado, 6:00 a 22:00",
+  "horarios": "Lunes a viernes de 07:00 a 22:00, sabados de 07:00 a 15:00",
   "ubicacion": "Cochabamba, Bolivia",
   "aviso": {
     "version": "1.0",
