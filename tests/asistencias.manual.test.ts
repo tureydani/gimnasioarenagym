@@ -95,6 +95,32 @@ describe('POST /api/asistencias (manual)', () => {
     expect(res.status).toBe(409);
   });
 
+  it('rechaza con 409 un cliente cuya membresía está agendada para empezar en el futuro', async () => {
+    const cliente = await Cliente.create({
+      nombre: 'Asistencia',
+      apellido: 'Futura',
+      telefono: `7006${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`,
+      fecha_nacimiento: '1990-01-01',
+      registrado_por: 2,
+    });
+    clientesCreados.push(cliente);
+    const manana = new Date();
+    manana.setUTCDate(manana.getUTCDate() + 1);
+    const registro = await RegistroMembresia.create({
+      id_cliente: cliente.id_cliente,
+      id_membresia: 1,
+      fecha_inicio: manana.toISOString().slice(0, 10),
+      registrado_por: 2,
+    });
+    registrosCreados.push(registro);
+
+    const token = await tokenPara(['RECEPCION'], ID_RECEPCION);
+    const res = await asistenciasPOST(
+      reqBody('http://x/api/asistencias', 'POST', token, { id_cliente: cliente.id_cliente, metodo: 'MANUAL' })
+    );
+    expect(res.status).toBe(409);
+  });
+
   it('rechaza con 409 una segunda asistencia el mismo día', async () => {
     const cliente = await crearClienteConMembresia('Repetida');
     const token = await tokenPara(['RECEPCION'], ID_RECEPCION);

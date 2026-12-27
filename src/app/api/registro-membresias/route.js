@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { Op } from 'sequelize';
 import sequelize from '@/lib/db/sequelize';
 import { RegistroMembresia, VMembresiasVigentes, Pago, JornadaCaja, Membresia, Notificacion } from '@/lib/db/models';
 import { listarPaginado } from '@/lib/db/listarPaginado';
@@ -47,13 +48,35 @@ export async function POST(request) {
 
   try {
     const resultado = await sequelize.transaction(async (t) => {
+      // Sin fecha_inicio explícita: si el cliente ya tiene una membresía no
+      // anulada que todavía no venció, la nueva arranca al día siguiente de
+      // que esa termine (evita que se solapen y que la nueva "adelante" el
+      // vencimiento de la vigente). Si no, el trigger usa hoy_bolivia().
+      let fechaInicioFinal = fecha_inicio;
+      if (!fechaInicioFinal) {
+        const vigente = await RegistroMembresia.findOne({
+          where: {
+            id_cliente,
+            anulado: false,
+            fecha_fin: { [Op.gte]: sequelize.literal('hoy_bolivia()') },
+          },
+          order: [['fecha_fin', 'DESC']],
+          transaction: t,
+        });
+        if (vigente) {
+          const siguiente = new Date(`${vigente.fecha_fin}T00:00:00Z`);
+          siguiente.setUTCDate(siguiente.getUTCDate() + 1);
+          fechaInicioFinal = siguiente.toISOString().slice(0, 10);
+        }
+      }
+
       // fecha_fin, precio y limite_asistencias los completa el trigger
       // fn_registro_membresia_snapshot al insertar.
       const registro = await RegistroMembresia.create(
         {
           id_cliente,
           id_membresia,
-          ...(fecha_inicio && { fecha_inicio }),
+          ...(fechaInicioFinal && { fecha_inicio: fechaInicioFinal }),
           registrado_por: payload.id_personal,
         },
         { transaction: t }

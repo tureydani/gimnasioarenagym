@@ -536,7 +536,7 @@ SELECT r.id_registro, r.id_cliente, c.nombre, c.apellido, c.telefono,
   FROM registro_membresias r
   JOIN clientes c    ON c.id_cliente = r.id_cliente AND c.activo
   JOIN membresias m  ON m.id_membresia = r.id_membresia
- WHERE NOT r.anulado AND r.fecha_fin >= hoy_bolivia();
+ WHERE NOT r.anulado AND r.fecha_inicio <= hoy_bolivia() AND r.fecha_fin >= hoy_bolivia();
 
 -- Resumen de cada jornada: ingresos por canal y efectivo esperado para el arqueo.
 CREATE VIEW v_jornada_resumen AS

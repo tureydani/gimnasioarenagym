@@ -94,6 +94,32 @@ describe('POST /api/registro-membresias', () => {
     registrosCreados.push(body.registro.id_registro);
   });
 
+  it('sin fecha_inicio, si el cliente tiene una membresía no anulada aún no vencida, la nueva empieza al día siguiente de que esa termine', async () => {
+    const token = await tokenPara(['RECEPCION'], ID_RECEPCION);
+    const cliente = await crearCliente('ConVigente');
+    const previa = await RegistroMembresia.create({
+      id_cliente: cliente.id_cliente,
+      id_membresia: ID_MEMBRESIA,
+      registrado_por: 2,
+    });
+    registrosCreados.push(previa.id_registro);
+
+    const siguiente = new Date(`${previa.fecha_fin}T00:00:00Z`);
+    siguiente.setUTCDate(siguiente.getUTCDate() + 1);
+    const fechaInicioEsperada = siguiente.toISOString().slice(0, 10);
+
+    const res = await registroPOST(
+      reqBody('http://x/api/registro-membresias', 'POST', token, {
+        id_cliente: cliente.id_cliente,
+        id_membresia: ID_MEMBRESIA,
+      })
+    );
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    registrosCreados.push(body.registro.id_registro);
+    expect(body.registro.fecha_inicio).toBe(fechaInicioEsperada);
+  });
+
   it('rechaza un pago con monto <= 0', async () => {
     const token = await tokenPara(['RECEPCION'], ID_RECEPCION);
     const cliente = await crearCliente('MontoInvalido');
