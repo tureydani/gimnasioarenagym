@@ -10,25 +10,28 @@ const LIMITE_POR_PAGINA = 20;
  * "cierre" (anular o desactivar, según el recurso) contra /api/<endpoint>.
  * Cada vista solo pasa el endpoint y consume { filas, total, ...acciones }.
  */
-export function useCrudResource<T>(endpoint: string) {
+export function useCrudResource<T>(endpoint: string, extraParams: Record<string, string | number | undefined> = {}) {
   const [filas, setFilas] = useState<T[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [q, setQ] = useState('');
   const [cargando, setCargando] = useState(true);
+  // Se compara por JSON (no por referencia) para no refetch-ear en cada
+  // render si el caller pasa un objeto literal nuevo cada vez.
+  const extraParamsKey = JSON.stringify(extraParams);
 
   const recargar = useCallback(async () => {
     setCargando(true);
     try {
       const { data } = await api.get(`/${endpoint}`, {
-        params: { page, limit: LIMITE_POR_PAGINA, q: q || undefined },
+        params: { page, limit: LIMITE_POR_PAGINA, q: q || undefined, ...JSON.parse(extraParamsKey) },
       });
       setFilas(data.data);
       setTotal(data.total);
     } finally {
       setCargando(false);
     }
-  }, [endpoint, page, q]);
+  }, [endpoint, page, q, extraParamsKey]);
 
   useEffect(() => {
     // Carga de datos desde la API: el setState real ocurre después del

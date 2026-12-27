@@ -44,7 +44,9 @@ export async function POST(request) {
       roles,
       activo: true,
     });
-    return NextResponse.json(personal, { status: 201 });
+    const personalJson = personal.toJSON();
+    delete personalJson.password_hash;
+    return NextResponse.json(personalJson, { status: 201 });
   } catch (err) {
     return respuestaErrorDb(err, 'Ese usuario ya existe');
   }

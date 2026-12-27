@@ -5,6 +5,7 @@ import Cliente from './cliente';
 import Membresia from './membresia';
 import RegistroMembresia from './registroMembresia';
 import VMembresiasVigentes from './vMembresiasVigentes';
+import VMembresiasVencidas from './vMembresiasVencidas';
 import JornadaCaja from './jornadaCaja';
 import MovimientoCaja from './movimientoCaja';
 import VJornadaResumen from './vJornadaResumen';
@@ -113,6 +114,7 @@ export {
   Membresia,
   RegistroMembresia,
   VMembresiasVigentes,
+  VMembresiasVencidas,
   JornadaCaja,
   MovimientoCaja,
   VJornadaResumen,

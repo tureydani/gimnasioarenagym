@@ -38,11 +38,17 @@ function mensajeError(err: unknown): string {
 }
 
 export default function RegistroMembresiasPage() {
+  const [estado, setEstado] = useState<'activas' | 'vencidas'>('activas');
   const { filas, total, page, limit, q, cargando, setPage, buscar, crear, recargar } =
-    useCrudResource<Inscripcion>('registro-membresias');
+    useCrudResource<Inscripcion>('registro-membresias', { estado });
   const { mostrar } = useToast();
   const { roles } = usePersonal();
   const puedeAnular = tienePermiso(roles, 'inscripciones', 'anular');
+
+  function cambiarEstado(nuevo: 'activas' | 'vencidas') {
+    setEstado(nuevo);
+    setPage(1);
+  }
 
   const [modalAbierto, setModalAbierto] = useState(false);
   const [anulando, setAnulando] = useState<Inscripcion | null>(null);
@@ -128,22 +134,33 @@ export default function RegistroMembresiasPage() {
     { key: 'cliente', header: 'Cliente', render: (r) => `${r.nombre} ${r.apellido}` },
     { key: 'plan', header: 'Plan', render: (r) => r.plan },
     { key: 'fecha_fin', header: 'Vence', render: (r) => r.fecha_fin },
-    {
-      key: 'dias_restantes',
-      header: 'Días restantes',
-      align: 'center',
-      render: (r) => (
-        <span
-          className={
-            r.dias_restantes <= 3
-              ? 'rounded-full bg-[var(--danger-bg)] px-2 py-0.5 text-xs font-medium text-[var(--danger)]'
-              : ''
-          }
-        >
-          {r.dias_restantes}
-        </span>
-      ),
-    },
+    estado === 'activas'
+      ? {
+          key: 'dias_restantes',
+          header: 'Días restantes',
+          align: 'center',
+          render: (r) => (
+            <span
+              className={
+                r.dias_restantes <= 3
+                  ? 'rounded-full bg-[var(--danger-bg)] px-2 py-0.5 text-xs font-medium text-[var(--danger)]'
+                  : ''
+              }
+            >
+              {r.dias_restantes}
+            </span>
+          ),
+        }
+      : {
+          key: 'dias_vencido',
+          header: 'Vencida hace',
+          align: 'center',
+          render: (r) => (
+            <span className="rounded-full bg-[var(--danger-bg)] px-2 py-0.5 text-xs font-medium text-[var(--danger)]">
+              {Math.abs(r.dias_restantes)} {Math.abs(r.dias_restantes) === 1 ? 'día' : 'días'}
+            </span>
+          ),
+        },
     {
       key: 'asistencias',
       header: 'Asistencias',
@@ -157,9 +174,20 @@ export default function RegistroMembresiasPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="font-display text-xl font-semibold">Inscripciones</h1>
-          <p className="text-sm text-[var(--text-secondary)]">{total} membresías vigentes</p>
+          <p className="text-sm text-[var(--text-secondary)]">
+            {total} membresías {estado === 'activas' ? 'vigentes' : 'vencidas'}
+          </p>
         </div>
         <Button onClick={abrirModal}>+ Registrar inscripción</Button>
+      </div>
+
+      <div className="mt-4 flex gap-2">
+        <Button variante={estado === 'activas' ? 'primary' : 'secondary'} onClick={() => cambiarEstado('activas')}>
+          Activas
+        </Button>
+        <Button variante={estado === 'vencidas' ? 'primary' : 'secondary'} onClick={() => cambiarEstado('vencidas')}>
+          Vencidas
+        </Button>
       </div>
 
       <div className="mt-4">
@@ -172,7 +200,7 @@ export default function RegistroMembresiasPage() {
           filas={filas}
           idKey={(r) => r.id_registro}
           cargando={cargando}
-          mensajeVacio="No hay membresías vigentes."
+          mensajeVacio={estado === 'activas' ? 'No hay membresías vigentes.' : 'No hay membresías vencidas.'}
           acciones={(r) =>
             puedeAnular ? (
               <RowActionButton titulo="Anular" tono="danger" onClick={() => setAnulando(r)}>

@@ -68,6 +68,31 @@ describe('GET /api/registro-membresias', () => {
     const res = await registroGET(reqGet('http://x/api/registro-membresias', token));
     expect(res.status).toBe(403);
   });
+
+  it('con estado=vencidas, lista solo membresías cuyo último registro ya venció', async () => {
+    const token = await tokenPara(['RECEPCION'], ID_RECEPCION);
+    const cliente = await crearCliente('Vencida');
+    const resAlta = await registroPOST(
+      reqBody('http://x/api/registro-membresias', 'POST', token, {
+        id_cliente: cliente.id_cliente,
+        id_membresia: ID_MEMBRESIA,
+        fecha_inicio: '2020-01-01',
+      })
+    );
+    const alta = await resAlta.json();
+    registrosCreados.push(alta.registro.id_registro);
+
+    const res = await registroGET(reqGet('http://x/api/registro-membresias?estado=vencidas', token));
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.data.some((r: { id_registro: number }) => r.id_registro === alta.registro.id_registro)).toBe(true);
+
+    const resVigentes = await registroGET(reqGet('http://x/api/registro-membresias', token));
+    const vigentes = await resVigentes.json();
+    expect(vigentes.data.some((r: { id_registro: number }) => r.id_registro === alta.registro.id_registro)).toBe(
+      false
+    );
+  });
 });
 
 describe('POST /api/registro-membresias', () => {
