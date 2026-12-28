@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { GET as cronGET } from '@/app/api/cron/vencimientos/route';
 import { Cliente, Membresia, RegistroMembresia, Notificacion, VMembresiasVigentes } from '@/lib/db/models';
+import { fechaBoliviaISO } from '@/lib/fechaBolivia';
 
 function req(headers: Record<string, string> = {}) {
   return new Request('http://x/api/cron/vencimientos', { headers });
@@ -12,7 +13,12 @@ async function crearClienteConRegistro(sufijo: string, diasFinDesdeHoy: number) 
     fecha_nacimiento: '1990-01-01', registrado_por: 2,
   });
   const membresia = await Membresia.create({ nombre: `Plan ${sufijo}`, duracion_dias: 30, precio: 50, activo: true });
-  const hoy = new Date();
+  // "Hoy" en Bolivia, no la del reloj UTC del runner: entre las 00:00 y las
+  // 04:00 UTC ya es el día siguiente en UTC pero todavía no en Bolivia
+  // (UTC-4), y hoy_bolivia() (lo que usa la ruta del cron) sigue en el día
+  // anterior — con new Date() las fechas quedaban corridas un día en esa
+  // franja horaria.
+  const hoy = new Date(`${fechaBoliviaISO(new Date())}T00:00:00Z`);
   // duracion_dias es 30; el trigger fn_registro_membresia_snapshot calcula
   // fecha_fin = fecha_inicio + (duracion_dias - 1), así que para que
   // fecha_fin caiga en "hoy + diasFinDesdeHoy" hay que restar (30 - 1).
@@ -40,7 +46,9 @@ describe('GET /api/cron/vencimientos', () => {
       await Notificacion.destroy({ where: { id_cliente: cliente.id_cliente } });
       await registro.destroy(); await membresia.destroy(); await cliente.destroy();
     }
-  });
+  // Primer test del archivo: paga el "cold start" de la conexión al pool de
+  // Supabase, que por sí solo puede superar el timeout default (5000ms).
+  }, 15000);
 
   it('NO crea VENCIMIENTO_PROXIMO para un registro anulado, aunque sus fechas calcen', async () => {
     const { cliente, membresia, registro } = await crearClienteConRegistro('ProximoAnulado', 3);
