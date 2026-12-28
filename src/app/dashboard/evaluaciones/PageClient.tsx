@@ -13,6 +13,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import FormField, { inputClass } from '@/components/ui/FormField';
 import RowActionButton from '@/components/ui/RowActionButton';
 import { IconClock, IconSparkles } from '@/components/ui/icons';
+import { fechaHoraBolivia } from '@/lib/fechaBolivia';
 
 type Evaluacion = {
   id_evaluacion: number;
@@ -397,7 +398,7 @@ export default function EvaluacionesPage() {
                     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${ESTADO_PROPUESTA_ESTILO[p.estado]}`}>
                       {ESTADO_PROPUESTA_LABEL[p.estado]}
                     </span>
-                    <span className="ml-2 text-sm text-[var(--text-secondary)]">{p.fecha_solicitud}</span>
+                    <span className="ml-2 text-sm text-[var(--text-secondary)]">{fechaHoraBolivia(p.fecha_solicitud)}</span>
                   </div>
                   {(p.estado === 'PENDIENTE' || p.estado === 'ERROR_IA') && (
                     <Button variante="secondary" onClick={() => abrirRevisar(p)}>
