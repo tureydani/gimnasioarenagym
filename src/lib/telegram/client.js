@@ -6,11 +6,18 @@ function getBaseUrl() {
   return `https://api.telegram.org/bot${token}`;
 }
 
+function limpiarFormato(texto) {
+  return texto
+    .replace(/^(\s*)[*-]\s+/gm, '$1• ')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/\*([^*\n]+)\*/g, '$1');
+}
+
 async function enviarMensaje(chatId, texto) {
   const res = await fetch(`${getBaseUrl()}/sendMessage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: chatId, text: texto })
+    body: JSON.stringify({ chat_id: chatId, text: limpiarFormato(texto) })
   });
 
   if (!res.ok) {
