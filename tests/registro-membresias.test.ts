@@ -93,6 +93,45 @@ describe('GET /api/registro-membresias', () => {
       false
     );
   });
+
+  it('con estado=en_cola, lista la inscripción que arranca cuando termine la vigente, y no aparece en vigentes ni en vencidas', async () => {
+    const token = await tokenPara(['RECEPCION'], ID_RECEPCION);
+    const cliente = await crearCliente('EnCola');
+    const primera = await RegistroMembresia.create({
+      id_cliente: cliente.id_cliente,
+      id_membresia: ID_MEMBRESIA,
+      registrado_por: 2,
+    });
+    registrosCreados.push(primera.id_registro);
+
+    const resSegunda = await registroPOST(
+      reqBody('http://x/api/registro-membresias', 'POST', token, {
+        id_cliente: cliente.id_cliente,
+        id_membresia: ID_MEMBRESIA,
+      })
+    );
+    const segunda = await resSegunda.json();
+    registrosCreados.push(segunda.registro.id_registro);
+
+    const resEnCola = await registroGET(reqGet('http://x/api/registro-membresias?estado=en_cola', token));
+    expect(resEnCola.status).toBe(200);
+    const enCola = await resEnCola.json();
+    expect(enCola.data.some((r: { id_registro: number }) => r.id_registro === segunda.registro.id_registro)).toBe(
+      true
+    );
+
+    const resVigentes = await registroGET(reqGet('http://x/api/registro-membresias', token));
+    const vigentes = await resVigentes.json();
+    expect(vigentes.data.some((r: { id_registro: number }) => r.id_registro === segunda.registro.id_registro)).toBe(
+      false
+    );
+
+    const resVencidas = await registroGET(reqGet('http://x/api/registro-membresias?estado=vencidas', token));
+    const vencidas = await resVencidas.json();
+    expect(vencidas.data.some((r: { id_registro: number }) => r.id_registro === segunda.registro.id_registro)).toBe(
+      false
+    );
+  });
 });
 
 describe('POST /api/registro-membresias', () => {

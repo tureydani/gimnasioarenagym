@@ -38,14 +38,14 @@ function mensajeError(err: unknown): string {
 }
 
 export default function RegistroMembresiasPage() {
-  const [estado, setEstado] = useState<'activas' | 'vencidas'>('activas');
+  const [estado, setEstado] = useState<'activas' | 'vencidas' | 'en_cola'>('activas');
   const { filas, total, page, limit, q, cargando, setPage, buscar, crear, recargar } =
     useCrudResource<Inscripcion>('registro-membresias', { estado });
   const { mostrar } = useToast();
   const { roles } = usePersonal();
   const puedeAnular = tienePermiso(roles, 'inscripciones', 'anular');
 
-  function cambiarEstado(nuevo: 'activas' | 'vencidas') {
+  function cambiarEstado(nuevo: 'activas' | 'vencidas' | 'en_cola') {
     setEstado(nuevo);
     setPage(1);
   }
@@ -133,7 +133,9 @@ export default function RegistroMembresiasPage() {
   const columnas: Columna<Inscripcion>[] = [
     { key: 'cliente', header: 'Cliente', render: (r) => `${r.nombre} ${r.apellido}` },
     { key: 'plan', header: 'Plan', render: (r) => r.plan },
-    { key: 'fecha_fin', header: 'Vence', render: (r) => r.fecha_fin },
+    estado === 'en_cola'
+      ? { key: 'fecha_inicio', header: 'Empieza', render: (r) => r.fecha_inicio }
+      : { key: 'fecha_fin', header: 'Vence', render: (r) => r.fecha_fin },
     estado === 'activas'
       ? {
           key: 'dias_restantes',
@@ -151,22 +153,33 @@ export default function RegistroMembresiasPage() {
             </span>
           ),
         }
-      : {
-          key: 'dias_vencido',
-          header: 'Vencida hace',
-          align: 'center',
-          render: (r) => (
-            <span className="rounded-full bg-[var(--danger-bg)] px-2 py-0.5 text-xs font-medium text-[var(--danger)]">
-              {Math.abs(r.dias_restantes)} {Math.abs(r.dias_restantes) === 1 ? 'día' : 'días'}
-            </span>
-          ),
-        },
-    {
-      key: 'asistencias',
-      header: 'Asistencias',
-      align: 'center',
-      render: (r) => `${r.asistencias_usadas}${r.limite_asistencias ? ` / ${r.limite_asistencias}` : ''}`,
-    },
+      : estado === 'en_cola'
+        ? {
+            key: 'dias_para_empezar',
+            header: 'Empieza en',
+            align: 'center',
+            render: (r) => `${r.dias_restantes} ${r.dias_restantes === 1 ? 'día' : 'días'}`,
+          }
+        : {
+            key: 'dias_vencido',
+            header: 'Vencida hace',
+            align: 'center',
+            render: (r) => (
+              <span className="rounded-full bg-[var(--danger-bg)] px-2 py-0.5 text-xs font-medium text-[var(--danger)]">
+                {Math.abs(r.dias_restantes)} {Math.abs(r.dias_restantes) === 1 ? 'día' : 'días'}
+              </span>
+            ),
+          },
+    ...(estado === 'en_cola'
+      ? []
+      : [
+          {
+            key: 'asistencias',
+            header: 'Asistencias',
+            align: 'center' as const,
+            render: (r: Inscripcion) => `${r.asistencias_usadas}${r.limite_asistencias ? ` / ${r.limite_asistencias}` : ''}`,
+          },
+        ]),
   ];
 
   return (
@@ -175,7 +188,8 @@ export default function RegistroMembresiasPage() {
         <div>
           <h1 className="font-display text-xl font-semibold">Inscripciones</h1>
           <p className="text-sm text-[var(--text-secondary)]">
-            {total} membresías {estado === 'activas' ? 'vigentes' : 'vencidas'}
+            {total} membresías{' '}
+            {estado === 'activas' ? 'vigentes' : estado === 'vencidas' ? 'vencidas' : 'en cola'}
           </p>
         </div>
         <Button onClick={abrirModal}>+ Registrar inscripción</Button>
@@ -187,6 +201,9 @@ export default function RegistroMembresiasPage() {
         </Button>
         <Button variante={estado === 'vencidas' ? 'primary' : 'secondary'} onClick={() => cambiarEstado('vencidas')}>
           Vencidas
+        </Button>
+        <Button variante={estado === 'en_cola' ? 'primary' : 'secondary'} onClick={() => cambiarEstado('en_cola')}>
+          En cola
         </Button>
       </div>
 
@@ -200,7 +217,13 @@ export default function RegistroMembresiasPage() {
           filas={filas}
           idKey={(r) => r.id_registro}
           cargando={cargando}
-          mensajeVacio={estado === 'activas' ? 'No hay membresías vigentes.' : 'No hay membresías vencidas.'}
+          mensajeVacio={
+            estado === 'activas'
+              ? 'No hay membresías vigentes.'
+              : estado === 'vencidas'
+                ? 'No hay membresías vencidas.'
+                : 'No hay membresías en cola.'
+          }
           acciones={(r) =>
             puedeAnular ? (
               <RowActionButton titulo="Anular" tono="danger" onClick={() => setAnulando(r)}>

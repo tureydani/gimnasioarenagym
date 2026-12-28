@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { Op } from 'sequelize';
 import sequelize from '@/lib/db/sequelize';
-import { RegistroMembresia, VMembresiasVigentes, VMembresiasVencidas, Pago, JornadaCaja, Membresia, Notificacion } from '@/lib/db/models';
+import { RegistroMembresia, VMembresiasVigentes, VMembresiasVencidas, VMembresiasEnCola, Pago, JornadaCaja, Membresia, Notificacion } from '@/lib/db/models';
 import { listarPaginado } from '@/lib/db/listarPaginado';
 import { verificarAuthPersonal, exigirPermiso } from '@/lib/auth/personalAuth';
 import { respuestaErrorDb } from '@/lib/db/errores';
@@ -13,13 +13,20 @@ export async function GET(request) {
   if (prohibido) return prohibido;
 
   const { searchParams } = new URL(request.url);
-  const vencidas = searchParams.get('estado') === 'vencidas';
-  const resultado = await listarPaginado(vencidas ? VMembresiasVencidas : VMembresiasVigentes, {
+  const estado = searchParams.get('estado');
+  const modelo =
+    estado === 'vencidas' ? VMembresiasVencidas : estado === 'en_cola' ? VMembresiasEnCola : VMembresiasVigentes;
+  const resultado = await listarPaginado(modelo, {
     page: searchParams.get('page'),
     limit: searchParams.get('limit'),
     q: searchParams.get('q'),
     camposBusqueda: ['nombre', 'apellido', 'telefono'],
-    order: vencidas ? [['fecha_fin', 'DESC']] : [['fecha_fin', 'ASC']],
+    order:
+      estado === 'vencidas'
+        ? [['fecha_fin', 'DESC']]
+        : estado === 'en_cola'
+          ? [['fecha_inicio', 'ASC']]
+          : [['fecha_fin', 'ASC']],
   });
   return NextResponse.json(resultado);
 }
